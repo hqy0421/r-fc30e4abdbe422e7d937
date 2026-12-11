@@ -1,5 +1,6 @@
 import { round } from "../core/numbers.js";
 import { relativeIntersection } from "./geometry.js";
+import { coveredRange } from "./inspection.js";
 
 const family = {
   frame: ["primary", "side"],
@@ -41,6 +42,10 @@ export function reportCoverage(geometry, name) {
     },
     inFrame: box.local,
     viewport: geometry.viewport,
+    side: coveredRange(
+      geometry.regions.get("drawing")?.visual,
+      geometry.regions.get("side")?.visual
+    ),
     descendants: (family[name] ?? []).map(region => {
       const descendant = geometry.regions.get(region)?.visual;
       const within = descendant && relativeIntersection(descendant, box.visual);

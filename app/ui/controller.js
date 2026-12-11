@@ -18,6 +18,10 @@ const toggleActions = {
   parallel: "调整并排工位"
 };
 
+const positionLabels = {
+  flipped: (settings) => `内图框换到${settings.flipped ? "右侧" : "左侧"}`
+};
+
 export class Desk {
   constructor(root) {
     this.root = root;
@@ -33,6 +37,7 @@ export class Desk {
       this.trials.advance(step, index));
     this.proof = null;
     this.trialId = "width";
+    this.pendingPositionLabel = null;
 
     root.addEventListener("click", event => this.handleClick(event));
     root.addEventListener("input", event => {
@@ -63,7 +68,9 @@ export class Desk {
 
   onGeometry(reading) {
     this.inspector.update(reading, this.workspace.selection);
-    this.history.appendReading(reading);
+    this.history.appendReading(reading, this.pendingPositionLabel);
+    this.pendingPositionLabel = null;
+    this.bench.markCoverage(reading.geometry);
     this.refreshTrials();
   }
 
@@ -137,6 +144,7 @@ export class Desk {
     this.workspace.set(action, !this.workspace.settings[action]);
     this.workspace.record(action, toggleActions[action]);
     this.shell.showActivity(this.workspace, toggleActions[action]);
+    if (action === "flipped") this.pendingPositionLabel = positionLabels.flipped(this.workspace.settings);
     this.render();
   }
 

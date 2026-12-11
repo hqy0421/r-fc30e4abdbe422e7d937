@@ -51,6 +51,23 @@ function dimensionRow(item) {
   ]);
 }
 
+function positionRow(item) {
+  const move = `横 ${signed(item.to.x - item.from.x)}，纵 ${signed(item.to.y - item.from.y)} px`;
+  const place = `(${signed(item.from.x)}, ${signed(item.from.y)}) → (${signed(item.to.x)}, ${signed(item.to.y)})`;
+  const coverage = item.coverage
+    ? `遮住侧图 ${item.coverage.percentage}% · 高 ${pixels(item.coverage.height)}，需回查`
+    : item.contact ? "与侧图相贴无覆盖，可继续" : "无覆盖";
+  return node("li", { "data-position": item.id, "data-coverage": item.coverage ? "alert" : "clear" }, [
+    text("strong", `${item.label} · ${move}`),
+    text("span", `内图框 ${pixels(item.width)} × ${pixels(item.height)} · 版心 ${place}`),
+    text("span", `${clockLabel(item.at)} · ${coverage}`)
+  ]);
+}
+
+function positionList() {
+  return node("ul", { class: "record-list position-list", "data-list": "positions" });
+}
+
 function showList(element, items, fallback) {
   element.replaceChildren(...(items.length ? items : [text("li", fallback, "list-empty")]));
 }
@@ -68,6 +85,7 @@ export class TrialView {
     this.steps = stepsTable();
     this.pastRuns = node("ul", { class: "record-list", "data-list": "runs" });
     this.measurements = node("ul", { class: "record-list", "data-list": "measurements" });
+    this.positions = positionList();
     this.impact = new ImpactView();
     this.element = node("section", { class: "panel trial", id: "trial" }, [
       node("header", { class: "panel-header" }, [
@@ -83,6 +101,11 @@ export class TrialView {
       node("div", { class: "record-columns" }, [
         node("section", {}, [text("h3", "近期试跑"), this.pastRuns]),
         node("section", {}, [text("h3", "尺寸履历 · 外框 / 标注带"), this.measurements])
+      ]),
+      node("section", { class: "position-history" }, [
+        text("h3", "版心位置履历 · 换边与重排"),
+        text("p", "按内图框在外框中的起点记录，宽高相同也会保留换边；遮住侧图时标出实际范围。", "position-hint"),
+        this.positions
       ]),
       button("清空记录", "clear", "button button-plain")
     ]);
@@ -106,6 +129,7 @@ export class TrialView {
       : "等待两种策略的步进结果");
     showList(this.pastRuns, history.runs.slice(0, 5).map(switchRow), "暂无步进");
     showList(this.measurements, history.readings.slice(0, 6).map(dimensionRow), "暂无观察记录");
+    showList(this.positions, history.positions.slice(0, 6).map(positionRow), "暂无换边记录");
   }
 
   showSteps(steps) {

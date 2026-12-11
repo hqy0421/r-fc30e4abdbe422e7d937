@@ -442,6 +442,34 @@
   color: var(--muted);
 }
 
+.position-history {
+  margin: .9rem 0;
+}
+
+.position-history h3 {
+  font-size: .85rem;
+  margin-bottom: .15rem;
+}
+
+.position-history > p {
+  color: var(--muted);
+  font-size: .74rem;
+  margin-bottom: .45rem;
+}
+
+.position-history > p.position-hint {
+  margin-bottom: .5rem;
+}
+
+.position-list li[data-coverage="alert"] {
+  background: var(--soft-amber);
+  border-left: 3px solid #a5521f;
+}
+
+.position-list li[data-coverage="alert"] strong {
+  color: #7c3c13;
+}
+
 .activity-list li {
   grid-template-columns: minmax(120px, 1fr) 8rem 6rem;
 }

@@ -4,6 +4,8 @@ import { findSheet } from "../app/model/catalog.js";
 import { defaultSettings } from "../app/model/settings.js";
 import { Workspace } from "../app/model/workspace.js";
 import { changedBoxes, relativeIntersection } from "../app/measure/geometry.js";
+import { coveredRange, edgeContact, inspectGeometry } from "../app/measure/inspection.js";
+import { TrialHistory } from "../app/trials/history.js";
 import { fitPaper, paperFor, proofGroups } from "../app/proof/paper.js";
 import { assessTrial, compareTrials } from "../app/trials/comparison.js";
 import { prepareSteps, findProtocol, summarizeSteps } from "../app/trials/protocol.js";
@@ -84,4 +86,101 @@ test("trial record retains raw requests and values with an escaped label", () =>
   assert.equal(record.filename, "trial-channel-4.csv");
   assert.match(record.csv, /"测宽,""回折"""/);
   assert.match(record.csv, /780,779\.5,0\.1,16\.8,紧凑/);
+});
+
+test("side coverage reports the actual overlapped region and tolerates edge contact", () => {
+  const drawing = { x: 43, y: 61.2, width: 510, height: 218.4 };
+  const side = { x: 531, y: 61.2, width: 398, height: 285 };
+  const covered = coveredRange(drawing, side);
+  assert.equal(covered.width, 22);
+  assert.equal(covered.height, 218.4);
+  assert.equal(covered.x, 531);
+  assert.equal(covered.percentage, 4.2);
+  assert.equal(edgeContact(drawing, side), false);
+
+  const touching = { ...drawing, x: 21 };
+  assert.equal(coveredRange(touching, side), null);
+  assert.equal(edgeContact(touching, side), true);
+  const apart = { ...drawing, x: 10 };
+  assert.equal(edgeContact(apart, side), false);
+});
+
+test("inspection defers to contact and flags a covered side plate", () => {
+  const box = (visual, local = { x: 0, y: 0 }) => ({
+    visual, local, offset: { width: visual.width, height: visual.height },
+    content: { width: visual.width, height: visual.height },
+    scroll: { width: visual.width, height: visual.height, x: 0, y: 0 },
+    writingMode: "horizontal-tb", visible: true
+  });
+  const frame = { x: 0, y: 0, width: 940, height: 519 };
+  const host = { x: -100, y: 0, width: 1200, height: 600 };
+  const base = () => ({
+    regions: new Map([
+      ["frame", box(frame)],
+      ["drawing", box({ x: 43, y: 61.2, width: 510, height: 218.4 }, { x: 43, y: 61.2 })],
+      ["side", box({ x: 531, y: 61.2, width: 398, height: 285 }, { x: 531, y: 61.2 })],
+      ["annotations", box({ x: 0, y: 0, width: 0, height: 0 })]
+    ]),
+    host
+  });
+  const coveredIssues = inspectGeometry(base());
+  assert.equal(coveredIssues[0].region, "side");
+  assert.match(coveredIssues[0].title, /遮住侧图/);
+
+  const touching = base();
+  touching.regions.set("drawing", box({ x: 21, y: 61.2, width: 510, height: 218.4 }));
+  const contactIssues = inspectGeometry(touching);
+  assert.equal(contactIssues[0].kind, "ok");
+  assert.match(contactIssues[0].title, /相贴无覆盖/);
+});
+
+test("position ledger keeps a same-size flip with from/to inside the frame", () => {
+  const history = new TrialHistory();
+  const make = (x) => {
+    const frame = { visual: { x: 0, y: 0, width: 940, height: 520 }, offset: { width: 940, height: 520 } };
+    const drawing = {
+      visual: { x, y: 61.2, width: 510, height: 218.4 },
+      local: { x, y: 61.2 },
+      offset: { width: 510, height: 218 },
+      content: { width: 510, height: 218 },
+      scroll: { width: 510, height: 218, x: 0, y: 0 },
+      writingMode: "horizontal-tb", visible: true
+    };
+    const side = {
+      visual: { x: 531, y: 61.2, width: 398, height: 285 },
+      local: { x: 531, y: 61.2 },
+      offset: { width: 398, height: 285 },
+      content: { width: 398, height: 285 },
+      scroll: { width: 398, height: 285, x: 0, y: 0 },
+      writingMode: "horizontal-tb", visible: true
+    };
+    const boxWith = (visual, height) => ({
+      visual, local: { x: visual.x, y: visual.y }, offset: { width: visual.width, height },
+      content: { width: visual.width, height }, scroll: { width: visual.width, height, x: 0, y: 0 },
+      writingMode: "horizontal-tb", visible: true
+    });
+    const geometry = {
+      regions: new Map([
+        ["frame", frame],
+        ["drawing", drawing],
+        ["side", side],
+        ["annotations", boxWith({ x: 0, y: 300, width: 510, height: 160 }, 160)]
+      ]),
+      host: { x: -100, y: 0, width: 1200, height: 600 },
+      scroll: { horizontal: false, vertical: false, start: { x: 0, y: 0 }, remaining: { x: 0, y: 0 } },
+      viewport: { width: 1500, height: 900 },
+      cue: null
+    };
+    return { geometry, changes: [], delivery: new Map(), cause: "resize" };
+  };
+  history.appendReading(make(11));
+  history.appendReading(make(43), "内图框换到右侧");
+  assert.equal(history.positions.length, 1);
+  const [entry] = history.positions;
+  assert.deepEqual(entry.from, { x: 11, y: 61.2 });
+  assert.deepEqual(entry.to, { x: 43, y: 61.2 });
+  assert.equal(entry.width, 510);
+  assert.equal(entry.height, 218.4);
+  assert.equal(entry.coverage.width, 22);
+  assert.equal(entry.coverage.percentage, 4.2);
 });

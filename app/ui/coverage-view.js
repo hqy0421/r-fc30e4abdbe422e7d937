@@ -28,6 +28,7 @@ export class CoverageView {
     this.logical = detail("逻辑内容尺寸");
     this.viewport = detail("浏览器视口");
     this.pan = detail("检视区滚动");
+    this.side = detail("遮住侧图范围");
     this.descendants = node("ul", { class: "coverage-children", "aria-label": "所属子盒重叠范围" });
     this.label = text("p", "", "coverage-label");
     this.element = node("details", { class: "coverage" }, [
@@ -37,7 +38,8 @@ export class CoverageView {
         this.position.element,
         this.logical.element,
         this.viewport.element,
-        this.pan.element
+        this.pan.element,
+        this.side.element
       ]),
       this.descendants
     ]);
@@ -55,6 +57,10 @@ export class CoverageView {
     const { scroll } = geometry;
     const location = scroll.horizontal || scroll.vertical ? locLabel(scroll.start) : "无需平移";
     setText(this.pan.value, location);
+    setText(this.side.value, data.side
+      ? `${dimension(data.side.width, data.side.height)} · ${data.side.percentage}%`
+      : "无覆盖");
+    this.side.element.dataset.covered = data.side ? "true" : "false";
     this.descendants.replaceChildren(...data.descendants.map(innerRegion));
     this.descendants.hidden = data.descendants.length === 0;
   }

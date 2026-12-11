@@ -48,6 +48,37 @@ test("Chromium renders the workbench, measures real boxes, and spends actual fra
     assert.equal(result.restored, 785);
   });
 
+  await context.test("flipping the inner frame logs a position entry and marks covered side area", async () => {
+    const result = await page.evaluate(async () => {
+      const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const frame = document.querySelector('[data-instance="main"]');
+      const rect = name => frame.querySelector(`[data-region="${name}"]`).getBoundingClientRect();
+      const before = rect("drawing");
+      document.querySelector('[data-action="flipped"]').click();
+      await settle();
+      const after = rect("drawing");
+      const marker = document.querySelector('[data-stage="main"] .coverage-marker');
+      const entries = [...document.querySelectorAll('[data-list="positions"] li')].map(item => item.innerText);
+      const issues = [...document.querySelectorAll(".geometry-issue")].map(item => item.innerText);
+      return {
+        widthSame: before.width === after.width && before.height === after.height,
+        shiftedRight: Math.round(after.left - before.left),
+        markerHidden: marker.hidden,
+        markerLabel: marker.textContent,
+        entries,
+        issues
+      };
+    });
+    assert.equal(result.widthSame, true);
+    assert.equal(result.shiftedRight, 32);
+    assert.equal(result.markerHidden, false);
+    assert.match(result.markerLabel, /遮住侧图/);
+    assert.equal(result.entries.length, 1);
+    assert.match(result.entries[0], /换到右侧/);
+    assert.match(result.entries[0], /→/);
+    assert.ok(result.issues.some(issue => /遮住侧图/.test(issue)));
+  });
+
   await context.test("workbench composes a real standalone print document lazily", async () => {
     await page.evaluate(() => document.querySelector('[data-action="proof"]').click());
     await waitFor(() => page.evaluate(() => Boolean(document.querySelector(".paper-document"))));

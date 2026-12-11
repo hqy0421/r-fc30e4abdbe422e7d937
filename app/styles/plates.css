@@ -52,6 +52,7 @@
 
 .stage-projection {
   margin: 0;
+  position: relative;
   transform: scale(var(--zoom, 1));
   transform-origin: 0 0;
 }
